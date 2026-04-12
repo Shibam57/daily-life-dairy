@@ -39,10 +39,15 @@ function UpdateAccount() {
 
 
     try {
+      const token = localStorage.getItem("token");
       const { data } = await axios.patch(
         '/api/v1/users/update-account',
         formData,
-        { withCredentials: true }
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          } // optional (only if using cookies)
+        }
       );
 
       toast.success(data?.message || 'Account updated successfully');

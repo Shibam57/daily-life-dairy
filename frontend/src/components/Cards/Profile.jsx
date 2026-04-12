@@ -57,7 +57,6 @@ function Profile() {
     try {
       const res = await axios.put(
         `/api/v1/users/update-avatar/${userInfo._id}`,data,{
-          
           withCredentials: true
         }
       );

@@ -43,17 +43,22 @@ const registerUser = asyncHandler(async(req, res)=>{
       throw new ApiError(400, "Username or email already exists");
     } else {
       // User exists but NOT verified, update data & resend verification
-      const verificationToken = crypto.randomBytes(32).toString("hex");
+      const rawToken  = crypto.randomBytes(32).toString("hex");
+
+      const hashedToken = crypto
+        .createHash("sha256")
+        .update(rawToken)
+        .digest("hex");
 
       existingUser.username = username;
       existingUser.fullname = fullname;
       existingUser.password = password;
       existingUser.avatar = avatar.secure_url;
-      existingUser.verificationToken = verificationToken;
+      existingUser.verificationToken = hashedToken;
 
       await existingUser.save({ validateBeforeSave: true });
 
-      const verificationURL = `${process.env.CLIENT_URL}/verify-email/${verificationToken}`;
+      const verificationURL = `${process.env.CLIENT_URL}/verify-email/${rawToken}`;
       await sendEmail({
         to: existingUser.email,
         subject: "Verify your email",
@@ -78,7 +83,12 @@ const registerUser = asyncHandler(async(req, res)=>{
         throw new ApiError(500, "Failed to upload avatar");
     }
 
-    const verificationToken = crypto.randomBytes(32).toString("hex");
+    const rawToken = crypto.randomBytes(32).toString("hex");
+
+    const hashedToken = crypto
+    .createHash("sha256")
+    .update(rawToken)
+    .digest("hex");
 
     const user = await User.create({
         username,
@@ -86,10 +96,10 @@ const registerUser = asyncHandler(async(req, res)=>{
         fullname,
         password,
         avatar: avatar.secure_url,
-        verificationToken
+        verificationToken: hashedToken
     })
 
-    const verificationURL = `${process.env.CLIENT_URL}/verify-email/${verificationToken}`
+    const verificationURL = `${process.env.CLIENT_URL}/verify-email/${rawToken}`
 
     await sendEmail({
         to: email,
@@ -105,7 +115,7 @@ const registerUser = asyncHandler(async(req, res)=>{
         throw new ApiError(500, "User creation failed");
     }
 
-    res.status(201).json(new ApiResponse(201, createdUser, "User registered successfully. Please check your email to verify your account."
+    return res.status(201).json(new ApiResponse(201, createdUser, "User registered successfully. Please check your email to verify your account."
     ));
 })
 
@@ -116,10 +126,15 @@ const verifyEmail = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Verification token missing");
   }
 
-  const user = await User.findOne({ verificationToken: token });
+  const hashedToken = crypto
+    .createHash("sha256")
+    .update(token)
+    .digest("hex");
+
+  const user = await User.findOne({ verificationToken: hashedToken });
 
   if (!user) {
-    res.redirect(`${process.env.CLIENT_URL}/login?verified=true`);
+    throw new ApiError(400, "Invalid or expired token");
   }
 
   user.isVerified = true;
@@ -127,11 +142,13 @@ const verifyEmail = asyncHandler(async (req, res) => {
 
   await user.save({ validateBeforeSave: false });
 
-  res.status(200).json(new ApiResponse(200, {}, "Email verified successfully"));
+  return res.status(200).json(new ApiResponse(200, {}, "Email verified successfully"));
 });
 
 const loginUser = asyncHandler(async(req, res)=>{
     const {username, email, password} = req.body;
+
+    console.log(req.body)
 
     if([username, email, password].some((field)=>field?.trim()==="")){
         throw new ApiError(400, "All fields are required");
@@ -276,7 +293,9 @@ const getCurrentUser = asyncHandler(async(req, res)=>{
 })
 
 const updateAccountDetails = asyncHandler(async(req, res)=>{
+
     const {username, fullname} = req.body;
+    console.log(req.body)
 
     if(!username || !fullname){
         throw new ApiError(400, "All fields are required");
@@ -298,6 +317,8 @@ const updateAccountDetails = asyncHandler(async(req, res)=>{
     if(!user){
         throw new ApiError(404, "User not found")
     }
+
+    console.log(user)
 
     return res.status(200)
     .json(new ApiResponse(200, user, "User details updated successfully"))

@@ -24,7 +24,6 @@ const verifyJWT = asyncHandler(async(req, res, next)=>{
             throw new ApiError(401, "Invaild Access Token")
         }
 
-        
         req.user = user;
         next();
     } catch (error) {
