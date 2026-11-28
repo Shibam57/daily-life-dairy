@@ -4,6 +4,6 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const proxy = { '/api/v1': { target: env.API_PROXY_TARGET || 'https://daily-life-dairy.onrender.com', changeOrigin: true } };
+  const proxy = { '/api/v1': { target: env.API_PROXY_TARGET || 'https://daily-life-dairy-1.onrender.com', changeOrigin: true } };
   return { plugins: [tailwindcss(), react()], server: { proxy }, preview: { proxy } };
 });
