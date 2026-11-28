@@ -10,7 +10,10 @@ const userSchema = new mongoose.Schema({
   avatar: {type:String},
   avatarPublicId: {type:String,select:false},
   password: {type:String,required:true,minlength:6,select:false},
-  isVerified: {type:Boolean,default:false},
+  isVerified: {
+    type:Boolean,
+    default:true
+  },
   verificationToken: {type:String,select:false},
   verificationTokenExpiresAt: {type:Date,select:false},
   refreshToken: {type:String,select:false},
