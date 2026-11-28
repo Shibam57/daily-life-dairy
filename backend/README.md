@@ -1,103 +1,65 @@
-# LifeDiary — same-origin authentication fix
+# LifeDiary backend — password login, no email verification
 
-A standalone Express 5 / Node.js / Mongoose REST API for private diary notes, user accounts, email verification and Cloudinary avatars. The original `/api/v1/users` and `/api/v1/notes` paths, CommonJS modules and `{statusCode, data, message, success}` success envelope are retained. Errors use `{success, message, errors, data}`.
+Express 5, Mongoose, MongoDB, Cloudinary and JWT. This is the backend-only release based on the previous LifeDiary login fix. The matching frontend is distributed separately. No Brevo, Nodemailer, SMTP, verification token or verification endpoint is needed.
 
-## 1. Set up and run
+## Local development
 
-Requirements: Node.js 20+ (prefer a supported LTS), npm, MongoDB (local or Atlas), Cloudinary and a verified Brevo transactional email sender/API key. For the combined frontend use Node.js 22.12+ (or a supported newer LTS).
+Use Node.js 22.12+ (backend supports Node 20+, frontend needs 20.19+ or 22.12+).
 
-```bash
-npm ci
-```
+1. Extract the backend ZIP into a project directory.
+2. Run `npm ci`.
+3. Copy `.env.example` to `.env` (PowerShell: `Copy-Item .env.example .env`). Fill in MongoDB, Cloudinary and separate randomly generated JWT secrets. Keep the existing MongoDB database name in your connection URI to retain accounts and notes.
+4. Run `npm run dev`. Default port: 8000. Check `http://localhost:8000/api/v1/health`.
+5. Extract the matching frontend ZIP into a `frontend` subfolder (or another local directory). Run `npm ci` and `npm run dev` there. Vite proxies API requests to port 8000; if you use another port set `API_PROXY_TARGET` accordingly. Leave `VITE_API_ORIGIN` empty for this proxy.
 
-Copy `.env.example` to `.env`:
+## Account behavior
 
-```bash
-# macOS/Linux
-cp .env.example .env
-```
+- Signup still requires username, email, full name, password and avatar. Email is an identifier only; its format and uniqueness are checked but ownership is NOT verified.
+- Successful signup returns HTTP 201 and `Account created successfully. You can now log in.`
+- Log in immediately with the registered email or username and password. Existing pending accounts can also log in with their original password. Duplicate registration returns 409; no need to register again.
+- Password hashing, token validation, HttpOnly cookies, refresh-token rotation, logout, password-change revocation, private note ownership and avatar validation remain in place.
+- There is no email-based password recovery. Do not treat saved email addresses as proof of identity, or implement password reset based solely on them.
 
-```powershell
-# Windows PowerShell
-Copy-Item .env.example .env
-```
+## Deployment
 
-Generate two separate secrets (run twice):
+See `DEPLOY_RENDER.md`. The preferred production arrangement is one Render web service serving the frontend and API. The backend-only archive also runs independently with `SERVE_FRONTEND=false`, but separate-origin cookies may be blocked by browsers. Do not disable JWT checks or store refresh tokens in localStorage to bypass that problem.
 
-```bash
-node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
-```
+## API routes
 
-Fill `.env` with your own **new** values. Set `MONGODB_URL` to your database, `CLIENT_URL` to your frontend origin, and `CORS_ORIGIN` to your allowed frontend origin(s), comma-separated if necessary. Set the Cloudinary and Brevo credentials (`BREVO_API_KEY`, `BREVO_SENDER_EMAIL`). Brevo uses HTTPS, not SMTP. Access/refresh expiries must have explicit units (e.g. `15m`, `7d`).
+Base: `/api/v1`. Register and avatar update use multipart form data with file field `avatar`. Login, note mutations, password change and profile updates use JSON. All private routes require a valid access token (HttpOnly cookie or Bearer header). Refresh and logout accept the existing refresh cookie or explicit refresh token.
 
-```bash
-npm run dev      # development (nodemon)
-npm start        # standard Node process
-npm run check    # syntax checks
-npm test         # automated regression tests
-npm audit        # dependency advisories, requires registry access
-```
-
-Default server: `http://localhost:8000`. Health endpoint: `GET /api/v1/health` (HTTP server liveness; not a DB readiness check). MongoDB must connect and required indexes must initialize before the server listens.
-
-The API works without the frontend. The bundled React source is in `frontend/`. For a single-origin production build, run:
-
-```bash
-npm ci --include=dev
-npm ci --prefix frontend --include=dev
-npm run build:frontend
-npm start
-```
-
-Set `SERVE_FRONTEND=true`, `FRONTEND_DIST=frontend/dist`, and set `CLIENT_URL` and `CORS_ORIGIN` to the origin where Express is hosted. The build script forces relative API URLs. Express serves the built assets and React Router paths, while `/api` routes are handled before the SPA fallback. See `DEPLOY_RENDER.md` for exact production settings. No secrets or installed dependencies are bundled.
-
-## 2. API reference
-
-Base URL: `http://localhost:8000/api/v1`. Protected endpoints accept `Authorization: Bearer <accessToken>` or the access-token cookie. Explicit Authorization takes precedence. For cookie-based frontend calls, use `credentials: 'include'` (fetch) or `withCredentials: true` (Axios).
-
-### Users — `/users`
-
-| Method | Endpoint | Authentication | Body / params |
-|---|---|---|---|
-| POST | `/register` | No | multipart: username, email, fullname, password, avatar |
-| GET | `/verify-email/:token` | No | 64-character token from verification link |
-| POST | `/login` | No | username **or** email, password; if both identifiers are supplied, both must match |
-| POST | `/refresh-token` | Refresh token | JSON `{refreshToken}` or cookie |
-| POST | `/logout` | Access/refresh token if available | optional `{refreshToken}`; clears cookies even if token is expired |
-| GET | `/profile` | Access | — |
-| POST | `/change-password` | Access | currentPassword, newPassword, confirmNewPassword |
-| PATCH | `/update-account` | Access | username and/or fullname |
-| PUT | `/update-avatar/:userId` | Access | multipart `avatar`; must be the authenticated user's ID |
-
-New registration returns HTTP 201; verification resend returns HTTP 200. First registration requires an avatar (JPEG, PNG, GIF, WebP; maximum 10 MiB). If email delivery fails or the link expires, resubmit registration with the **same email, username and password** to resend a verification link. No avatar is required for this retry. Existing pending details are not overwritten; mismatching credentials return 409. Links expire after 24 hours and are single-use.
-
-The verification email points to `${CLIENT_URL}/verify-email/:token` as in the original backend. The frontend should extract the token and call `GET /api/v1/users/verify-email/:token`. If testing without a frontend, copy the token from the email and call that API URL directly.
-
-Login and refresh return accessToken/refreshToken in the JSON `data` object for compatibility with the existing frontend, and set HttpOnly cookies. For a browser, prefer the cookie flow and avoid storing refresh tokens in JavaScript-accessible storage. Refresh tokens rotate on each successful refresh: replace stored tokens with the returned tokens, and avoid sending simultaneous refresh requests. The backend allows one active refresh-token session per account; logout/password changes revoke all current access tokens for that account. After changing the password, log in again. Logout is idempotent; if no valid credentials are supplied it clears local cookies without changing another user's session.
-
-### Notes — `/notes` (all require access token)
-
-| Method | Endpoint | Body / query |
+| Method | Path | Purpose |
 |---|---|---|
-| POST | `/add-note` | title, description, optional isPinned |
-| PUT | `/update-note/:noteId` | Any of title, description, isPinned |
-| DELETE | `/delete-note/:noteId` | — |
-| PATCH | `/update-pinned/:noteId` | `{ "isPinned": true }` or `false` |
-| GET | `/get-notes` | page, limit, query, sortBy, sortType |
-| GET | `/search-notes` | query (required), page, limit, sortBy, sortType |
-| GET | `/get-note/:noteId` | — |
+| GET | /health | Health check |
+| POST | /users/register | Create account |
+| POST | /users/login | Start session |
+| POST | /users/refresh-token | Rotate refresh token |
+| POST | /users/logout | End session |
+| GET | /users/profile | Current user |
+| PATCH | /users/update-account | Update username/fullname |
+| PUT | /users/update-avatar/:userId | Update own avatar |
+| POST | /users/change-password | Change password |
+| GET | /notes/get-notes | Paginated notes |
+| GET | /notes/search-notes | Search own notes |
+| GET | /notes/get-note/:noteId | Own note |
+| POST | /notes/add-note | Create note |
+| PUT | /notes/update-note/:noteId | Update own note |
+| PATCH | /notes/update-pinned/:noteId | Pin/unpin own note |
+| DELETE | /notes/delete-note/:noteId | Delete own note |
 
-Titles: 3–50 characters. Descriptions: 1–50,000 characters. `isPinned` must be a JSON boolean, not a string. Pagination defaults to page 1 and limit 10, max limit 100, max page 1,000,000. Sort fields: `createdAt`, `updatedAt`, `title`, `isPinned`; sort direction `asc` or `desc`. Search is case-insensitive literal text across title and description (not a raw regular expression). List/search retain array data, and empty results return HTTP 200 with `data: []`. Creating a note returns 201 instead of the original 200. Existing note routes are unchanged. Requests for absent or another user's notes both return 404 to avoid revealing whether a private note exists. Note list/detail owner data includes only the owner's ID, username, fullname and avatar; search retains the original owner ID shape.
+## Existing database
 
-## 3. Migration / deployment checklist
+Old `isVerified`, `verificationToken` and `verificationTokenExpiresAt` fields are no longer used and are excluded from API serialization. They are not automatically deleted from existing records; no data migration is required for login. To optionally remove them permanently, first back up the database and confirm it is the LifeDiary users collection, then execute in mongosh:
 
-- **Rotate the credentials from the original archive:** MongoDB database user password, Cloudinary API secret, Brevo API key, SMTP app password (if still active), and both JWT secrets. Do not reuse the old `.env`. If it was committed to Git, remove it from history as appropriate and rotate secrets regardless. Never commit the new `.env`.
-- Back up your MongoDB database before deployment. Model names (`User`, `Data`) and original document fields are retained; the new fields are additive. A unique username index is now enforced, in addition to email. If the existing database contains duplicate usernames, resolve those duplicates before startup. For example, inspect `db.users.aggregate([{ $group: { _id: '$username', count: { $sum: 1 } } }, { $match: { count: { $gt: 1 } } }])` in mongosh. Do not delete accounts automatically.
-- Existing access/refresh tokens lack the new token type/version claims and must be replaced by a fresh login. Existing verified accounts do not need to register again. Old verification links without an expiry are invalid; resend registration using the original credentials. Existing avatars are retained. Old avatar cleanup uses a stored public ID or a recognizable standard Cloudinary URL from the configured cloud; nonstandard legacy URLs may need manual cleanup.
-- For production set `NODE_ENV=production`, use HTTPS, and set the correct client/CORS origins. `COOKIE_SAME_SITE=lax` is the default (works for same-site frontends). For a truly cross-site HTTPS frontend, use `COOKIE_SAME_SITE=none` and verify browser third-party-cookie support; the backend enforces allowed browser origins. Prefer same-site deployments. Configure `TRUST_PROXY` only when the specified proxy hop count is accurate.
-- Rate limiting is process-local and IP-based; deploy a shared rate limiter/gateway for multi-instance or high-traffic production. Image signature checks are basic; Cloudinary performs actual image processing. Avatar cleanup is best-effort if the provider is unavailable.
-- The previously supplied corrected frontend is bundled and has a new post-login profile check. No changes were made to your deployed frontend or live data.
+```js
+use diaryDB
+db.users.updateMany({}, { $unset: { isVerified: "", verificationToken: "", verificationTokenExpiresAt: "" } })
+```
 
-## 4. Validation and testing
+This is optional and irreversible without a backup. Existing user documents, passwords, avatars and notes remain otherwise unchanged. Old verification indexes may remain; no indexes are automatically dropped. Do not delete the users collection. If returning to an older version, it would require a separate migration.
 
-See `TEST_RESULTS.txt` for this revision’s checks. Runtime dependencies are not bundled; tests that require real Express/Mongoose/JWT skip when dependencies are unavailable. A production browser test, actual Brevo delivery, MongoDB integration and dependency audit remain necessary. See `DEPLOY_RENDER.md` for the deployment and verification checklist.
+## Tests
+
+`npm run check` and `npm test`. The controller tests mock MongoDB, JWT and Cloudinary; three real dependency tests run after `npm ci`. See `TEST_RESULTS.txt` for the actual verification performed. `npm audit` and live browser/database/upload tests should be run in your own deployment environment.
+
+Never upload `.env` or real credentials to GitHub. Rotate previously exposed keys and secrets. If the Brevo key is no longer used by any application, revoke it in Brevo.

@@ -1,32 +1,18 @@
-const crypto = require('node:crypto');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const User = require('../models/user.model');
 const {uploadOnCloudinary,cleanupAvatar,legacyPublicId} = require('../utils/cloudinary');
-const sendEmail = require('../utils/sendEmail');
 const v = require('../utils/validation');
 const {hashToken,verifyToken,setCookies,clearCookies} = require('../utils/session');
 const ok = (res,status,data,message) => res.status(status).json(new ApiResponse(status,data,message));
 const fileFrom = req => req.files?.avatar?.[0];
 const publicUser = user => user.toJSON();
-const {accountVerified} = require('../utils/accountVerification');
 const versionFilter = user => user.tokenVersion ? {tokenVersion:user.tokenVersion} : {$or:[{tokenVersion:0},{tokenVersion:{$exists:false}}]};
-function verification() {
-  const raw = crypto.randomBytes(32).toString('hex');
-  return {raw,hash:hashToken(raw),expiresAt:new Date(Date.now()+24*60*60*1000)};
-}
-async function sendVerification(user, raw) {
-  const base = process.env.CLIENT_URL?.replace(/\/+$/,'');
-  if (!base) throw new ApiError(503,'Verification URL is not configured');
-  const url = `${base}/verify-email/${raw}`;
-  const escaped = url.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  await sendEmail({to:user.email,subject:'Verify your LifeDiary email',text:`Verify your email within 24 hours: ${url}`,html:`<h2>Welcome to LifeDiary</h2><p>Verify your email within 24 hours.</p><p><a href="${escaped}">Verify email</a></p>`});
-}
 async function issueSession(user, previousHash) {
   const accessToken = user.generateAccessToken();
   const refreshToken = user.generateRefreshToken();
-  const filter = {_id:user._id,isVerified:true,verificationToken:null,...versionFilter(user)};
+  const filter = {_id:user._id,...versionFilter(user)};
   if (previousHash !== undefined) filter.refreshToken = previousHash;
   const result = await User.updateOne(filter,{$set:{refreshToken:hashToken(refreshToken)}});
   if (result.matchedCount !== 1) throw new ApiError(401,'Session expired or already used; please log in again');
@@ -38,42 +24,14 @@ const registerUser = asyncHandler(async(req,res) => {
   const email = v.email(body.email);
   const fullname = v.text(body.fullname,'Full name',3,100);
   const password = v.password(body.password);
-  const existing = await User.findOne({email}).select('+password +verificationToken');
-  if (existing) {
-    if (accountVerified(existing) || existing.username !== username || !await existing.isPasswordMatch(password)) throw new ApiError(409,'Username or email already exists');
-    const token = verification();
-    const filter = {_id:existing._id,isVerified:existing.isVerified === true};
-    const update = {$set:{verificationToken:token.hash,verificationTokenExpiresAt:token.expiresAt}};
-    // Recover accounts accidentally marked verified while a verification token remains.
-    if (existing.isVerified === true) {
-      filter.verificationToken = existing.verificationToken;
-      update.$set.isVerified = false;
-      update.$unset = {refreshToken:1};
-      update.$inc = {tokenVersion:1};
-    }
-    const pending = await User.findOneAndUpdate(filter,update,{new:true});
-    if (!pending) throw new ApiError(409,'Account is already verified');
-    await sendVerification(pending,token.raw);
-    return ok(res,200,publicUser(pending),'Account exists but not verified. New verification email sent.');
-  }
-  if (await User.exists({username})) throw new ApiError(409,'Username or email already exists');
+  if (await User.exists({$or:[{email},{username}]})) throw new ApiError(409,'Username or email already exists. Please log in.');
   if (!fileFrom(req)) throw new ApiError(400,'Avatar is required');
   const avatar = await uploadOnCloudinary(fileFrom(req));
-  const token = verification();
   let user;
   try {
-    user = await User.create({username,email,fullname,password,avatar:avatar.secure_url,avatarPublicId:avatar.public_id,isVerified:false,verificationToken:token.hash,verificationTokenExpiresAt:token.expiresAt});
+    user = await User.create({username,email,fullname,password,avatar:avatar.secure_url,avatarPublicId:avatar.public_id});
   } catch (error) { await cleanupAvatar(avatar.public_id); throw error; }
-  // Keep a pending account if email delivery fails, so registration can safely be retried.
-  await sendVerification(user,token.raw);
-  return ok(res,201,publicUser(user),'User registered successfully. Please check your email to verify your account.');
-});
-const verifyEmail = asyncHandler(async(req,res) => {
-  const {token} = req.params;
-  if (!/^[a-f0-9]{64}$/i.test(token || '')) throw new ApiError(400,'Invalid or expired token');
-  const user = await User.findOneAndUpdate({verificationToken:hashToken(token),verificationTokenExpiresAt:{$gt:new Date()},isVerified:false},{$set:{isVerified:true},$unset:{verificationToken:1,verificationTokenExpiresAt:1}},{new:true});
-  if (!user) throw new ApiError(400,'Invalid or expired token');
-  return ok(res,200,{},'Email verified successfully');
+  return ok(res,201,publicUser(user),'Account created successfully. You can now log in.');
 });
 const loginUser = asyncHandler(async(req,res) => {
   const {username,email,password} = req.body || {};
@@ -84,9 +42,8 @@ const loginUser = asyncHandler(async(req,res) => {
   const filter = {};
   if (hasUsername) filter.username = v.text(username,'Username',3,50);
   if (hasEmail) filter.email = v.email(email);
-  const user = await User.findOne(filter).select('+password +tokenVersion +verificationToken');
+  const user = await User.findOne(filter).select('+password +tokenVersion');
   if (!user || !await user.isPasswordMatch(pass)) throw new ApiError(401,'Invalid credentials');
-  if (!accountVerified(user)) throw new ApiError(403,'Please verify your email before logging in.');
   const tokens = await issueSession(user);
   setCookies(res,tokens);
   return ok(res,200,{user:publicUser(user),...tokens},'User logged in successfully');
@@ -117,8 +74,8 @@ const logoutUser = asyncHandler(async(req,res) => {
 const refreshAccessToken = asyncHandler(async(req,res) => {
   const incoming = req.body?.refreshToken ?? req.cookies?.refreshToken;
   const decoded = verifyToken(incoming,'refresh');
-  const user = await User.findById(decoded._id).select('+tokenVersion +verificationToken');
-  if (!accountVerified(user) || (user.tokenVersion || 0) !== decoded.version) throw new ApiError(401,'Invalid or revoked refresh token');
+  const user = await User.findById(decoded._id).select('+tokenVersion');
+  if (!user || (user.tokenVersion || 0) !== decoded.version) throw new ApiError(401,'Invalid or revoked refresh token');
   const tokens = await issueSession(user,hashToken(incoming));
   setCookies(res,tokens);
   return ok(res,200,tokens,'Access token refreshed successfully');
@@ -166,4 +123,4 @@ const updateUserAvatar = asyncHandler(async(req,res) => {
   if (oldId && oldId !== avatar.public_id) await cleanupAvatar(oldId);
   return ok(res,200,publicUser(user),'Avatar updated successfully');
 });
-module.exports = {registerUser,verifyEmail,loginUser,logoutUser,refreshAccessToken,changeUserPassword,getCurrentUser,updateAccountDetails,updateUserAvatar};
+module.exports = {registerUser,loginUser,logoutUser,refreshAccessToken,changeUserPassword,getCurrentUser,updateAccountDetails,updateUserAvatar};

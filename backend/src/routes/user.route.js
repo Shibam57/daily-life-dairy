@@ -1,13 +1,12 @@
 const express = require('express');
 const upload = require('../middlewares/multer.middleware');
-const {registerUser,loginUser,logoutUser,changeUserPassword,refreshAccessToken,getCurrentUser,updateAccountDetails,updateUserAvatar,verifyEmail} = require('../controllers/user.controller');
+const {registerUser,loginUser,logoutUser,changeUserPassword,refreshAccessToken,getCurrentUser,updateAccountDetails,updateUserAvatar} = require('../controllers/user.controller');
 const verifyJWT = require('../middlewares/auth.middleware');
 const rateLimit = require('../middlewares/rateLimit');
 const router = express.Router();
 const avatar = upload.fields([{name:'avatar',maxCount:1}]);
 router.post('/register',rateLimit(10),avatar,registerUser);
 router.post('/login',rateLimit(25),loginUser);
-router.get('/verify-email/:token',rateLimit(60),verifyEmail);
 router.post('/logout',rateLimit(60),logoutUser);
 router.post('/refresh-token',rateLimit(100),refreshAccessToken);
 router.post('/change-password',verifyJWT,rateLimit(10),changeUserPassword);

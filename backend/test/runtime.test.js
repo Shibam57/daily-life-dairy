@@ -15,6 +15,7 @@ test('real Express API returns JSON 404 and denies unauthorized requests',opts,a
   const app=require('../src/app');const server=app.listen(0,'127.0.0.1');
   try {await new Promise((resolve,reject)=>{server.once('listening',resolve);server.once('error',reject);});const base=`http://127.0.0.1:${server.address().port}`;
     let response=await fetch(`${base}/api/v1/health`);assert.equal(response.status,200);
+    response=await fetch(`${base}/api/v1/users/verify-email/old-token`);assert.equal(response.status,404);
     response=await fetch(`${base}/api/v1/unknown`);assert.equal(response.status,404);assert.equal((await response.json()).success,false);
     response=await fetch(`${base}/api/v1/notes/get-notes`);assert.equal(response.status,401);
     response=await fetch(`${base}/api/v1/users/login`,{method:'POST',headers:{'Content-Type':'application/json','Origin':'https://untrusted.example'},body:'{}'});assert.equal(response.status,403);
@@ -24,7 +25,7 @@ test('real Express API returns JSON 404 and denies unauthorized requests',opts,a
 test('real Mongoose schema excludes secrets and validates notes',opts,async()=>{
   const User=require('../src/models/user.model');const Data=require('../src/models/data.model');
   const user=new User({username:'testuser',email:'test@example.test',fullname:'Test User',password:'password',refreshToken:'hash',verificationToken:'hash',tokenVersion:1});
-  assert.equal(user.isVerified,false);
+  for(const field of ['isVerified','verificationToken','verificationTokenExpiresAt']) assert.equal(User.schema.path(field),undefined);
   for(const field of ['password','refreshToken','verificationToken','tokenVersion']) assert.ok(!(field in user.toJSON()));
   assert.ok(new Data({title:'a',description:'',owner:user._id}).validateSync());
 });

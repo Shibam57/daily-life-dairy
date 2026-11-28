@@ -5,7 +5,7 @@ const baseURL = (import.meta.env.VITE_API_ORIGIN || '').replace(/\/+$/, '');
 const options = { baseURL, withCredentials: true, timeout: 30000 };
 const raw = axios.create(options);
 const api = axios.create(options);
-const publicPaths = /^\/api\/v1\/users\/(?:login|register|verify-email\/[^/]+|logout|refresh-token)$/;
+const publicPaths = /^\/api\/v1\/users\/(?:login|register|logout|refresh-token)$/;
 let ending = false;
 let epoch = 0;
 const session = createSessionRefresh(async () => {

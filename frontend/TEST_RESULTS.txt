@@ -1,0 +1,4 @@
+Frontend release checks
+- npm test: 19 tests passed, 0 failed.
+- 26 JS/JSX source and test files parsed with TypeScript parser; no syntax errors or missing relative imports reported.
+- Dependency installation, ESLint, Vite production build and live browser/integration tests have not been performed; npm packages were not cached in this environment.

@@ -24,7 +24,6 @@ function Login() {
   const { acceptUser, status } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const notice = new URLSearchParams(location.search).get('verified') === 'true';
   const handleChange = e => setLoginInfo(prev => ({ ...prev, [e.target.name]: e.target.value }));
   const handleSubmit = async e => {
     e.preventDefault();
@@ -89,7 +88,6 @@ function Login() {
               Login
             </motion.h1>
 
-            {notice && <p role="status" className="mb-4 text-center">Email verified! You can now log in.</p>}
             <form className='space-y-6 w-full max-w-xs' onSubmit={handleSubmit}>
               {dataName.map((field, i) => (
                 <motion.div

@@ -1,8 +1,10 @@
-# Latest fixes
+# Changes in this release
 
-- `src/app.js`, `src/index.js`, `scripts/build-frontend.js`: combined same-origin React and Express deployment with startup validation and API-first route handling. Avoids third-party cookie dependence; original API paths remain intact.
-- `frontend/src/services/api.js`, `frontend/src/services/session.js`, `frontend/src/pages/Login.jsx`: serialize login with any in-flight refresh, verify the authenticated profile using cookies, and only navigate after the correct account is confirmed. Clear error if the browser does not establish a session.
-- `src/models/user.model.js`, `src/controllers/user.controller.js`, `src/middlewares/auth.middleware.js`, `src/utils/accountVerification.js`: restore false default, explicitly create pending accounts, reject legacy accidentally verified accounts with pending tokens, recover them via matching registration retry and revoke old sessions.
-- `src/utils/sendEmail.js`: trim Brevo credentials, use HTTPS and safe failure hints; invalid or revoked API key still needs replacement in Render.
-- Removed unused Nodemailer dependency from package.json and lockfile; updated tests and configuration. No secret .env included; .gitignore and example restored.
-- Deployment instructions: DEPLOY_RENDER.md. Previous backend corrections: PREVIOUS_FIXES.md (historical, includes obsolete SMTP references).
+- Removed email delivery utility, verification utility, verification endpoint, verification token generation/expiry and verification checks on login, refresh and protected routes.
+- Removed verification schema fields and index declaration. Legacy field names remain only in the serialization denylist, regression tests and migration instructions so stale fields cannot leak.
+- Registration saves a normal account, rejects duplicate email/username with 409, cleans up the avatar on database failure, and returns an immediate-login success response.
+- Existing users with pending email verification may authenticate with their original password; no data is modified solely to mark users verified.
+- Removed Brevo environment placeholders and tests. Dependencies already contained no SMTP client.
+- Retained prior JWT, bcrypt, CORS, Cloudinary, private-note access, rate-limiting and same-origin frontend build support.
+- Matching separate frontend archive removes verification page/route, verification-specific notices and resend language; signup requires an avatar and leads to login.
+- Security trade-off: anyone can register with an available email address without proving ownership. No email password recovery exists. Password and session authentication remain enforced.

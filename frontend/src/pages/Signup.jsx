@@ -44,7 +44,7 @@ function Signup() {
   const handleSubmit = async e => {
     e.preventDefault();
     if (busy) return;
-    const validation = accountError(dataInfo) || passwordError(dataInfo.password) || avatarError(avatar);
+    const validation = accountError(dataInfo) || passwordError(dataInfo.password) || (!avatar ? 'Avatar is required.' : avatarError(avatar));
     if (validation) return toast.error(validation);
     setBusy(true);
     try {
@@ -52,7 +52,7 @@ function Signup() {
       for (const [key, value] of Object.entries(dataInfo)) data.append(key, key === 'password' ? value : value.trim());
       if (avatar) data.append('avatar', avatar);
       const response = await axios.post('/api/v1/users/register', data);
-      toast.success(response.data.message || 'Check your email for a verification link.');
+      toast.success(response.data.message || 'Account created successfully. You can now log in.');
       navigate('/login', { replace: true });
     } catch (error) { toast.error(errorMessage(error, 'Registration failed.')); }
     finally { setBusy(false); }
@@ -134,7 +134,7 @@ function Signup() {
                     accept={field === "avatar" ? AVATAR_ACCEPT : undefined}
                     name={field}
                     id={field}
-                    required={field !== "avatar"}
+                    required
                     autoComplete={field === "password" ? "new-password" : field === "fullname" ? "name" : field === "avatar" ? undefined : field}
                     placeholder=" "
                     onChange={handleChange}
@@ -148,7 +148,7 @@ function Signup() {
               </motion.div>
             ))}
 
-            <p className="text-xs">Avatar is required for a new account. To resend verification, use the same account details; an avatar is optional.</p>
+            <p className="text-xs">Choose a profile image (JPEG, PNG, GIF or WebP, up to 10 MB).</p>
             <motion.button
               type="submit" disabled={busy}
               whileHover={{
@@ -158,7 +158,7 @@ function Signup() {
               whileTap={{ scale: 0.9 }}
               className="w-full mt-1 bg-purple-600 hover:bg-purple-700 transition font-bold py-3 rounded-xl"
             >
-              {busy ? "Submitting…" : "Create Account / Resend Link"}
+              {busy ? "Submitting…" : "Create Account"}
             </motion.button>
 
             <p className="text-center text-xs sm:text-sm text-white -mt-1">

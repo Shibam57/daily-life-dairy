@@ -16,7 +16,6 @@ import Home from './pages/Home.jsx';
 import NoteDetails from './components/Cards/NoteDetails.jsx';
 import Profile from './components/Cards/Profile.jsx';
 import ChangePassword from './components/ChangePassword.jsx';
-import VerifyEmail from './pages/VerifyEmail.jsx';
 import UpdateAccount from './components/Cards/UpdateAccount.jsx';
 import AboutUs from './components/AboutUs.jsx';
 
@@ -38,7 +37,6 @@ const router = createBrowserRouter([
   ] },
   { path: '/login', element: <Login /> },
   { path: '/signup', element: <Signup /> },
-  { path: '/verify-email/:token', element: <VerifyEmail /> },
 ]);
 createRoot(document.getElementById('root')).render(
   <StrictMode><MotionConfig reducedMotion="user"><AuthProvider><RouterProvider router={router} /><ToastContainer autoClose={3000} /></AuthProvider></MotionConfig></StrictMode>,

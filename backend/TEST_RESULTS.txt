@@ -1,11 +1,6 @@
-Latest auth revision — checks performed in the local execution environment
-Node.js v22.16.0
-
-Backend npm run check: PASS (29 JavaScript files)
-Backend npm test: 32 total, 29 passed, 0 failed, 3 skipped (requires installed runtime dependencies)
-Frontend npm test: 19 total, 19 passed, 0 failed
-Frontend JS/JSX parser check: see output below.
-New tests cover email verification default, accidental verification bypass, safe pending account recovery, Brevo request/error handling and cookie-backed login confirmation.
-
-Dependency installation: npm ci --offline failed (ENOTCACHED); registry installation attempt timed out. Full production Vite build, actual Express/Mongoose/JWT runtime tests, npm audit, live Render/browser session test, MongoDB integration and Brevo delivery are NOT verified. The tests that passed use unit tests and stubbed persistence/providers, not live production credentials.
-27 frontend JS/JSX files parsed; 0 syntax errors
+Backend release checks
+- npm run check: 26 JavaScript files passed syntax checks.
+- npm test: 29 tests, 26 passed, 0 failed, 3 skipped (real JWT/Express/Mongoose tests require installed dependencies).
+- Controller tests mock persistence and external services. Includes legacy pending-user login, refresh and access, invalid password rejection, duplicate registration, no-mail signup and failed-upload cleanup.
+- npm ci --offline --ignore-scripts --no-audit --no-fund: failed (ENOTCACHED; packages not cached). Full dependency installation, dependency auditing, live MongoDB/Cloudinary, and browser integration not verified.
+- No live deployment or database mutation performed.
