@@ -1,8 +1,9 @@
-import React, { useState } from 'react'
-import axios from 'axios'
+import { noteErrors } from '../services/validation.js';
+import { Link } from 'react-router-dom';
+import { useState } from 'react'
+import axios, { errorMessage } from "../services/api.js";
 import { motion } from 'framer-motion'
-import { toast, ToastContainer } from 'react-toastify'
-import 'react-toastify/dist/ReactToastify.css'
+import { toast } from 'react-toastify'
 
 const fadeIn = (i = 0) => ({
   hidden: { opacity: 0, y: 30 },
@@ -19,7 +20,7 @@ const fadeIn = (i = 0) => ({
 
 const AddNote = () => {
   
-    const [formData, setFromData] = useState({
+    const [formData, setFormData] = useState({
         title: "",
         description: "",
         isPinned: false
@@ -28,48 +29,30 @@ const AddNote = () => {
 
     const handleChange=(e)=>{
         const {name, value, type, checked}=e.target
-        setFromData((prev)=>({
+        setFormData((prev)=>({
             ...prev,
             [name]: type === 'checkbox' ? checked : value
         }))
     }
 
-    const validate = ()=>{
-        const newErrors = {}
-        if (formData.title.trim().length < 3) {
-            newErrors.title = 'Title must be at least 3 characters'
-        }
-        if (!formData.description.trim()) {
-            newErrors.description = 'Description is required'
-        }
-        return newErrors
-    }
-
-    const handleSubmit = async(e)=>{
-        e.preventDefault()
-        const validationErrors = validate()
-        if(Object.keys(validationErrors).length>0){
-            setErrors(validationErrors)
-            return 
-        }
-        
+    const [busy, setBusy] = useState(false);
+    const handleSubmit = async e => {
+        e.preventDefault();
+        if (busy) return;
+        const validation = noteErrors(formData);
+        setErrors(validation);
+        if (Object.keys(validation).length) return;
+        setBusy(true);
         try {
-            const res = await axios.post("/api/v1/notes/add-note", formData,{
-                withCredentials: true,
-                headers: { 'Content-Type': 'application/json' }
-            })
-            if(res.data){
-                toast.success("Note added successfully")
-                setFromData({title: "", description: "", isPinned:false})
-                setErrors({})
-            }
-        } catch (err) {
-            toast.error(err?.response?.data?.message || 'Failed to add note')
-        }
-    }
+            await axios.post('/api/v1/notes/add-note', { ...formData, title: formData.title.trim(), description: formData.description.trim() });
+            toast.success('Note added successfully');
+            setFormData({ title: '', description: '', isPinned: false });
+        } catch (err) { toast.error(errorMessage(err, 'Failed to add note')); }
+        finally { setBusy(false); }
+    };
 
   return (
-    <div className="flex justify-center items-center min-h-screen bg-gradient-to-br from-blue-200 via-white to-pink-200">
+    <div className="flex justify-center items-center min-h-screen px-4 py-8 overflow-hidden relative bg-gradient-to-br from-blue-200 via-white to-pink-200">
         <motion.div
         className="absolute w-[360px] h-[460px] rounded-3xl ring-4 ring-purple-600 animate-spin-slow blur-md opacity-30 z-0"
         initial={{ rotate: 0 }}
@@ -106,10 +89,10 @@ const AddNote = () => {
 
             <form onSubmit={handleSubmit} className="space-y-5">
                 <motion.div variants={fadeIn(0.5)}>
-                    <label className="block mb-1 font-semibold text-gray-600">Title</label>
+                    <label htmlFor="title" className="block mb-1 font-semibold text-gray-600">Title</label>
                     <input
                     type="text"
-                    name="title"
+                    id="title" name="title" required maxLength={50}
                     value={formData.title}
                     onChange={handleChange}
                     className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400"
@@ -119,9 +102,9 @@ const AddNote = () => {
                 </motion.div>
 
                 <motion.div variants={fadeIn(0.5)}>
-                    <label className="block mb-1 font-semibold text-gray-600">Description</label>
+                    <label htmlFor="description" className="block mb-1 font-semibold text-gray-600">Description</label>
                     <textarea
-                    name="description"
+                    id="description" name="description" required maxLength={50000}
                     value={formData.description}
                     onChange={handleChange}
                     rows="4"
@@ -134,32 +117,29 @@ const AddNote = () => {
                 <motion.div className="flex items-center gap-2" variants={fadeIn(0.5)}>
                     <input
                     type="checkbox"
-                    name="isPinned"
+                    id="isPinned" name="isPinned"
                     checked={formData.isPinned}
                     onChange={handleChange}
                     />
-                    <label className="text-gray-600">Pin this note</label>
+                    <label htmlFor="isPinned" className="text-gray-600">Pin this note</label>
                 </motion.div>
 
                 <motion.button
-                type="submit"
+                type="submit" disabled={busy}
                 className="w-full bg-purple-600 hover:bg-purple-700 text-white py-2 rounded-md transition-all duration-50"
                 variants={fadeIn(0.5)}
                 whileHover={{ scale: 1.02 }}
                 >
-                    Add Note
+                    {busy ? "Saving…" : "Add Note"}
                 </motion.button>
 
-                <motion.button
-                onClick={() => window.history.back()}
-                className="w-full bg-purple-600 hover:bg-purple-700 text-white py-2 rounded-md transition-all duration-50"
-                variants={fadeIn(0.5)}
-                whileHover={{ scale: 1.02 }}
+                <Link to="/home"
+                className="block text-center w-full bg-purple-600 hover:bg-purple-700 text-white py-2 rounded-md"
                 >
                     ← Go Back
-                </motion.button>
+                </Link>
             </form>
-            <ToastContainer position="top-right" />
+
         </motion.div>
     </div>
   )

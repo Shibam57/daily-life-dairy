@@ -1,85 +1,26 @@
-const mongoose = require('mongoose')
-const brcypt = require('bcrypt')
-const jwt = require('jsonwebtoken')
-
+const mongoose = require('mongoose');
+const bcrypt = require('bcrypt');
+const { signToken } = require('../utils/session');
+const privateFields = ['password','refreshToken','verificationToken','verificationTokenExpiresAt','avatarPublicId','tokenVersion','__v'];
+function stripPrivate(doc, ret) { for (const key of privateFields) delete ret[key]; return ret; }
 const userSchema = new mongoose.Schema({
-    username: {
-        type: String,
-        required: true,
-        trim: true,
-        minlength: 3
-    },
-    email: {
-        type: String,
-        required: true,
-        unique: true,
-        trim: true,
-        lowercase: true
-    },
-    fullname: {
-        type: String,
-        required: true,
-        trim: true,
-        minlength: 3
-    },
-    avatar: {
-        type: String
-    },
-    password: {
-        type: String,
-        required: [true, 'Password is required'],
-        minlength: 6
-    },
-    isVerified: {
-        type: Boolean,
-        default: false
-    },
-    verificationToken: {
-        type: String
-    }
-},{timestamps: true})
-
-userSchema.pre('save', async function(next){
-    if(!this.isModified('password')){
-        return next()
-    }
-    this.password = await brcypt.hash(this.password, 10)
-    next()
-})
-
-userSchema.methods.isPasswordMatch = async function(password){
-    return await brcypt.compare(password, this.password)
-}
-
-userSchema.methods.generateAccessToken = async function(){
-    return jwt.sign(
-        {
-            _id: this._id,
-            username: this.username,
-            email: this.email,
-            fullname: this.fullname
-        },
-        process.env.ACCESS_TOKEN_SECRET,
-        {
-            expiresIn: process.env.ACCESS_TOKEN_EXPIRY
-        }
-    )
-}
-
-userSchema.methods.generateRefreshToken = async function(){
-    return jwt.sign(
-        {
-            _id: this._id,
-            username: this.username,
-            email: this.email
-        },
-        process.env.REFRESH_TOKEN_SECRET,
-        {
-            expiresIn: process.env.REFRESH_TOKEN_EXPIRY
-        }
-    )
-}
-
-const User=mongoose.model('User', userSchema)
-
-module.exports = User
+  username: {type:String,required:true,trim:true,minlength:3,maxlength:50,unique:true},
+  email: {type:String,required:true,unique:true,trim:true,lowercase:true,maxlength:254,match:/^[^\s@]+@[^\s@]+\.[^\s@]+$/},
+  fullname: {type:String,required:true,trim:true,minlength:3,maxlength:100},
+  avatar: {type:String},
+  avatarPublicId: {type:String,select:false},
+  password: {type:String,required:true,minlength:6,select:false},
+  isVerified: {type:Boolean,default:false},
+  verificationToken: {type:String,select:false},
+  verificationTokenExpiresAt: {type:Date,select:false},
+  refreshToken: {type:String,select:false},
+  tokenVersion: {type:Number,default:0,select:false}
+}, {timestamps:true,toJSON:{transform:stripPrivate},toObject:{transform:stripPrivate}});
+userSchema.index({verificationToken:1},{sparse:true});
+userSchema.pre('save', async function () {
+  if (this.isModified('password')) this.password = await bcrypt.hash(this.password,10);
+});
+userSchema.methods.isPasswordMatch = function(password) { return bcrypt.compare(password,this.password); };
+userSchema.methods.generateAccessToken = function() { return signToken(this,'access'); };
+userSchema.methods.generateRefreshToken = function() { return signToken(this,'refresh'); };
+module.exports = mongoose.model('User',userSchema);

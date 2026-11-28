@@ -1,4 +1,3 @@
-import React from "react";
 import { motion } from "framer-motion";
 
 const fadeIn = (delay = 0) => ({
@@ -52,7 +51,7 @@ const AboutUs = () => {
         className="text-center text-gray-600 mb-6"
         variants={fadeIn(0.1)}
       >
-        Learn more about MiniDiary and the vision behind it.
+        Learn more about notes.life and the vision behind it.
       </motion.p>
 
       <motion.div
@@ -60,7 +59,7 @@ const AboutUs = () => {
         variants={fadeIn(0.2)}
       >
         <p>
-          <strong>MiniDiary</strong> is a simple yet powerful note-taking app crafted to help you document your life, ideas, and moments easily.
+          <strong>notes.life</strong> is a simple yet powerful note-taking app crafted to help you document your life, ideas, and moments easily.
         </p>
 
         <p>
@@ -68,11 +67,11 @@ const AboutUs = () => {
         </p>
 
         <p>
-          Built using modern tools like React, Node.js, and MongoDB, MiniDiary combines performance with elegance.
+          Built using modern tools like React, Node.js, and MongoDB, notes.life combines performance with elegance.
         </p>
 
         <p>
-          Whether you're a student, developer, or dreamer — we’re happy you're here 💙.
+          Whether you are a student, developer, or dreamer — we are happy you are here 💙.
         </p>
       </motion.div>
     </motion.div>

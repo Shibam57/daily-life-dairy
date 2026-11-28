@@ -1,0 +1,175 @@
+
+> lifediary-backend@1.0.0 check
+> node scripts/check.js
+
+Syntax check passed: 26 JavaScript files
+
+> lifediary-backend@1.0.0 test
+> node --test
+
+TAP version 13
+# Subtest: single note lookup is owner-scoped and does not expose another note
+ok 1 - single note lookup is owner-scoped and does not expose another note
+  ---
+  duration_ms: 3.807419
+  type: 'test'
+  ...
+# Subtest: all note mutations are scoped to authenticated owner
+ok 2 - all note mutations are scoped to authenticated owner
+  ---
+  duration_ms: 1.288663
+  type: 'test'
+  ...
+# Subtest: partial note update retains omitted fields and false pin
+ok 3 - partial note update retains omitted fields and false pin
+  ---
+  duration_ms: 0.490473
+  type: 'test'
+  ...
+# Subtest: malformed note IDs, booleans and empty updates are rejected
+ok 4 - malformed note IDs, booleans and empty updates are rejected
+  ---
+  duration_ms: 0.746122
+  type: 'test'
+  ...
+# Subtest: empty note list succeeds and search input is escaped
+ok 5 - empty note list succeeds and search input is escaped
+  ---
+  duration_ms: 1.371001
+  type: 'test'
+  ...
+# Subtest: login rejects missing or object inputs and ambiguous identifiers must match
+ok 6 - login rejects missing or object inputs and ambiguous identifiers must match
+  ---
+  duration_ms: 1.092612
+  type: 'test'
+  ...
+# Subtest: login stores a refresh hash and returns tokens and public user
+ok 7 - login stores a refresh hash and returns tokens and public user
+  ---
+  duration_ms: 2.159223
+  type: 'test'
+  ...
+# Subtest: refresh is an atomic compare-and-swap and reuse is rejected
+ok 8 - refresh is an atomic compare-and-swap and reuse is rejected
+  ---
+  duration_ms: 0.817745
+  type: 'test'
+  ...
+# Subtest: logout revokes tokens and clears cookies
+ok 9 - logout revokes tokens and clears cookies
+  ---
+  duration_ms: 1.513198
+  type: 'test'
+  ...
+# Subtest: unverified accounts and revoked access tokens are denied
+ok 10 - unverified accounts and revoked access tokens are denied
+  ---
+  duration_ms: 1.446377
+  type: 'test'
+  ...
+# Subtest: verification requires an unexpired token and atomically removes it
+ok 11 - verification requires an unexpired token and atomically removes it
+  ---
+  duration_ms: 0.804913
+  type: 'test'
+  ...
+# Subtest: registration retry only resends for matching pending credentials
+ok 12 - registration retry only resends for matching pending credentials
+  ---
+  duration_ms: 2.35435
+  type: 'test'
+  ...
+# Subtest: avatar update cannot target another user
+ok 13 - avatar update cannot target another user
+  ---
+  duration_ms: 0.381348
+  type: 'test'
+  ...
+# Subtest: logout supports a valid refresh token when access is expired and clears stale cookies
+ok 14 - logout supports a valid refresh token when access is expired and clears stale cookies
+  ---
+  duration_ms: 0.684118
+  type: 'test'
+  ...
+# Subtest: real JWT signing, token type isolation and cookie settings
+ok 15 - real JWT signing, token type isolation and cookie settings # SKIP Run npm ci to install runtime dependencies
+  ---
+  duration_ms: 0.763951
+  type: 'test'
+  ...
+# Subtest: real Express API returns JSON 404 and denies unauthorized requests
+ok 16 - real Express API returns JSON 404 and denies unauthorized requests # SKIP Run npm ci to install runtime dependencies
+  ---
+  duration_ms: 0.170836
+  type: 'test'
+  ...
+# Subtest: real Mongoose schema excludes secrets and validates notes
+ok 17 - real Mongoose schema excludes secrets and validates notes # SKIP Run npm ci to install runtime dependencies
+  ---
+  duration_ms: 0.086613
+  type: 'test'
+  ...
+# Subtest: required fields reject missing values, objects and whitespace
+ok 18 - required fields reject missing values, objects and whitespace
+  ---
+  duration_ms: 3.410396
+  type: 'test'
+  ...
+# Subtest: passwords preserve spaces and reject bcrypt truncation
+ok 19 - passwords preserve spaces and reject bcrypt truncation
+  ---
+  duration_ms: 0.461231
+  type: 'test'
+  ...
+# Subtest: pagination rejects malformed, huge, negative and fractional values
+ok 20 - pagination rejects malformed, huge, negative and fractional values
+  ---
+  duration_ms: 0.950193
+  type: 'test'
+  ...
+# Subtest: strict booleans and MongoDB identifiers
+ok 21 - strict booleans and MongoDB identifiers
+  ---
+  duration_ms: 0.688094
+  type: 'test'
+  ...
+# Subtest: search metacharacters are treated literally
+ok 22 - search metacharacters are treated literally
+  ---
+  duration_ms: 0.508364
+  type: 'test'
+  ...
+# Subtest: avatar type is checked against content, not just supplied MIME
+ok 23 - avatar type is checked against content, not just supplied MIME
+  ---
+  duration_ms: 0.725863
+  type: 'test'
+  ...
+# Subtest: rate limiter enforces limit and separates IPs
+ok 24 - rate limiter enforces limit and separates IPs
+  ---
+  duration_ms: 0.595062
+  type: 'test'
+  ...
+# Subtest: error handler maps duplicate keys and hides sensitive database errors
+ok 25 - error handler maps duplicate keys and hides sensitive database errors
+  ---
+  duration_ms: 0.547193
+  type: 'test'
+  ...
+# Subtest: async wrapper catches synchronous and asynchronous errors
+ok 26 - async wrapper catches synchronous and asynchronous errors
+  ---
+  duration_ms: 0.7497
+  type: 'test'
+  ...
+1..26
+# tests 26
+# suites 0
+# pass 23
+# fail 0
+# cancelled 0
+# skipped 3
+# todo 0
+# duration_ms 142.638809

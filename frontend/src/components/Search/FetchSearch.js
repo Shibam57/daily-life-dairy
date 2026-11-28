@@ -1,18 +1,6 @@
-import axios from 'axios';
-
-export const fetchSearchResults = async (query) => {
-  if (!query.trim()) return [];
-
-  try {
-    const response = await axios.get(
-      `/api/v1/notes/search-notes?query=${query}`,
-      { 
-        withCredentials: true
-      }
-    );
-    return response.data.data;
-  } catch (err) {
-    console.error('Search error:', err);
-    return [];
-  }
-};
+import api from '../../services/api.js';
+export async function fetchSearchResults(query, { page = 1, limit = 20, signal } = {}) {
+  const path = query.trim() ? '/api/v1/notes/search-notes' : '/api/v1/notes/get-notes';
+  const params = { page, limit, sortBy: 'isPinned', sortType: 'desc', ...(query.trim() ? { query: query.trim() } : {}) };
+  return (await api.get(path, { params, signal })).data.data;
+}

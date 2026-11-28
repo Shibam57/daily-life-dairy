@@ -1,4 +1,3 @@
-import React from 'react'
 import {motion} from "framer-motion"
 import { FaThumbtack, FaTrash, FaEdit } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
@@ -8,8 +7,8 @@ const cartVariants = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' } },
   exit: { opacity: 0, y: 30, transition: { duration: 0.2 } }
 };
-function NoteBox({note, onPinNote, onEdit, onDelete}) {
-    const { title, description, createdAt, updatedAt, isPinned } = note;
+function NoteBox({note, onPinNote, onEdit, onDelete, busy}) {
+    const { title, description, isPinned } = note;
     const navigate = useNavigate();
 
     const handleCardClick = (note)=>{
@@ -18,9 +17,9 @@ function NoteBox({note, onPinNote, onEdit, onDelete}) {
     
   return (
     
-    <motion.div className='bg-white shadow-md rounded-xl p-5 border border-gray-200 hover:shadow-lg transition relative min-h-[260px] max-h-[260px] flex flex-col justify-between cursor-pointer'
+    <motion.div className='bg-white shadow-md rounded-xl p-5 border border-gray-200 hover:shadow-lg transition relative min-h-[260px]  flex flex-col justify-between '
     variants={cartVariants}
-    onClick={()=>handleCardClick(note)}
+    
     >
         {isPinned && (
             <div className="absolute top-3 right-3 text-yellow-500">
@@ -29,7 +28,7 @@ function NoteBox({note, onPinNote, onEdit, onDelete}) {
         )}
 
         <h2 className='text-xl font-semibold text-indigo-600 mb-2 break-words'>
-            {title}
+            <button type="button" className="text-left hover:underline" onClick={() => handleCardClick(note)}>{title}</button>
         </h2>
 
         <p className="text-gray-700 break-words mb-3 line-clamp-3">{description}</p>
@@ -42,16 +41,16 @@ function NoteBox({note, onPinNote, onEdit, onDelete}) {
         </p>
 
         <div className='flex space-x-5'>
-            <button onClick={()=>onPinNote(note)} className='text-yellow-500 hover:text-yellow -600' title={isPinned?"Unpin":"Pin"}>
+            <button type="button" disabled={busy} onClick={(e)=>{e.stopPropagation(); onPinNote(note)}} className='text-yellow-500 hover:text-yellow-600' title={isPinned?"Unpin":"Pin"}>
                 <FaThumbtack />
             </button>
-            <button onClick={(e)=>{
+            <button type="button" disabled={busy} onClick={(e)=>{
                 e.stopPropagation();
                 onEdit(note)
             }} className='text-blue-500 hover:text-blue-600' title='Edit'>
                 <FaEdit/>
             </button>
-            <button onClick={(e) => {
+            <button type="button" disabled={busy} onClick={(e) => {
                 e.stopPropagation();
                 onDelete(note);
                 }} 

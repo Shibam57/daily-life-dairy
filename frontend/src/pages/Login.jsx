@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import image from '../assets/add-male-user-color-icon.svg';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion'; 
-import { toast, ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import { useEffect } from 'react';
-import axios from "axios";
+import { toast } from 'react-toastify';
+
+import { useAuth } from '../auth/context.js';
+import axios, { errorMessage } from "../services/api.js";
 
 const fadeInStagger = (i) => ({
   hidden: { opacity: 0, y: 20 },
@@ -16,92 +16,45 @@ const fadeInStagger = (i) => ({
   }
 });
 
-const dataName = ['username', 'email', 'password'];
+const dataName = ['identifier', 'password'];
 
 function Login() {
-  const [loginInfo, setLoginInfo] = useState({
-    username: '',
-    email: '',
-    password: ''
-  });
-
+  const [loginInfo, setLoginInfo] = useState({ identifier: '', password: '' });
+  const [busy, setBusy] = useState(false);
+  const { acceptUser, status } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation()
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setLoginInfo((prev) => ({
-      ...prev,
-      [name]: value
-    }));
-  };
-
-  const handleSubmit = async (e) => {
+  const location = useLocation();
+  const notice = new URLSearchParams(location.search).get('verified') === 'true';
+  const handleChange = e => setLoginInfo(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  const handleSubmit = async e => {
     e.preventDefault();
+    if (busy || status === 'loading') return;
+    const identifier = loginInfo.identifier.trim();
+    if (!identifier || !loginInfo.password) return toast.error('Enter your username or email and password.');
+    setBusy(true);
     try {
-      const resp = await axios.post("/api/v1/users/login",loginInfo,{
-        headers: {
-          "Content-Type": "application/json"
-        }
-      });
-
-      const result = resp.data;
-      const token = result.data.accessToken;
-
-      if (token) {
-        localStorage.setItem('token', token);
-        localStorage.setItem('user', JSON.stringify(result.data.user));
-
-        toast.success("Login successful! ", {
-          autoClose: 2000,
-          onClose: () => navigate('/home')
-        });
-
-      }
-      else {
-        if (result.message === "Please verify your email before logging in.") {
-          toast.warn("⚠️ Please verify your email before logging in.", {
-            autoClose: 3000
-          });
-          return;
-        }
-        else{
-          toast.error(result.message || "Login failed. Please try again.", {
-          autoClose: 2000
-          });
-          return;
-        }
-      }
-
-    } catch (error) {
-      console.error("Login Error:", error);
-      toast.error("Something went wrong. Please try again.", {
-        autoClose: 2000
-      });
-    }
+      const key = identifier.includes('@') ? 'email' : 'username';
+      const { data } = await axios.post('/api/v1/users/login', { [key]: identifier, password: loginInfo.password });
+      acceptUser(data.data.user);
+      toast.success('Login successful!');
+      const from = location.state?.from;
+      navigate(typeof from === 'string' && /^\/(?!\/)/.test(from) ? from : '/home', { replace: true });
+    } catch (error) { toast.error(errorMessage(error, 'Login failed.')); }
+    finally { setBusy(false); }
   };
-
-  useEffect(()=>{
-    const params = new URLSearchParams(location.search);
-    const isVerified = params.get('verified')
-
-    if(isVerified === 'true'){
-      toast.success("Email verified! You can now log in.")
-    }
-  },[location.search])
 
   const bubble = (style) => (
     <div className={`absolute rounded-full animate-ping ${style}`} />
   );
 
   return (
-    <div className='min-h-screen relative flex items-center justify-center overflow-hidden bg-gradient-to-br from-purple-600 via-fuchsia-500 to-blue-500 text-white'>
+    <div className='min-h-screen relative flex items-center justify-center overflow-hidden px-4 py-8 bg-gradient-to-br from-purple-600 via-fuchsia-500 to-blue-500 text-white'>
       {bubble("w-40 h-40 top-10 right-10 bg-blue-400")}
       {bubble("w-20 h-20 top-20 right-20 bg-blue-400")}
       {bubble("w-32 h-32 bottom-10 left-10 bg-fuchsia-400")}
       {bubble("w-16 h-16 bottom-18 left-18 bg-fuchsia-400")}
 
-      <div className='absolute flex justify-center z-10' style={{ width: '500px', height: '550px' }}>
+      <div className='relative flex justify-center z-10 w-full max-w-md'>
         <svg width="500" height="550" className="absolute">
           <circle cx="10" cy="280" r="230" fill="#9333ea" />
         </svg>
@@ -136,7 +89,8 @@ function Login() {
               Login
             </motion.h1>
 
-            <form className='space-y-6' onSubmit={handleSubmit}>
+            {notice && <p role="status" className="mb-4 text-center">Email verified! You can now log in.</p>}
+            <form className='space-y-6 w-full max-w-xs' onSubmit={handleSubmit}>
               {dataName.map((field, i) => (
                 <motion.div
                   key={field}
@@ -145,15 +99,17 @@ function Login() {
                   initial="hidden"
                   animate="visible"
                 >
-                  <div className='relative w-80 -mb-1.5'>
+                  <div className='relative w-full -mb-1.5'>
                     <label htmlFor={field} className='block mb-0.5 text-white'>
-                      {field.charAt(0).toUpperCase() + field.slice(1)}
+                      {field === 'identifier' ? 'Username or email' : 'Password'}
                     </label>
                     <input
                       type={field.includes('password') ? 'password' : 'text'}
                       name={field}
                       id={field}
                       required
+                      autoComplete={field === "password" ? "current-password" : "username"}
+                      value={loginInfo[field]}
                       placeholder=' '
                       onChange={handleChange}
                       className='peer w-full px-3 py-2 text-white bg-white/10 border border-white/30 rounded-md placeholder-transparent focus:outline-none focus:ring-4 focus:ring-purple-500 focus:scale-[1.05]  focus:bg-white/20 backdrop-blur transition-all duration-300'
@@ -164,15 +120,16 @@ function Login() {
 
               <motion.button
                 type="submit"
+                disabled={busy || status === "loading"}
                 whileHover={{ scale: 1.05, boxShadow: '0px 0px 20px 4px rgba(255,255,255,0.3)' }}
                 whileTap={{ scale: 0.9 }}
-                className='w-40 mt-2 ml-18 bg-purple-600 hover:bg-purple-700 transition font-bold py-3 rounded-xl'
+                className='w-full mt-2 bg-purple-600 hover:bg-purple-700 transition font-bold py-3 rounded-xl'
               >
-                Log In
+                {busy ? "Logging in…" : "Log In"}
               </motion.button>
 
               <p className='text-center text-sm text-white mt-2'>
-                Don't have an account?{' '}
+                Don&apos;t have an account?{' '}
                 <Link to="/signup" className="text-blue-800 underline hover:text-white">
                   Sign Up
                 </Link>
@@ -181,7 +138,7 @@ function Login() {
           </motion.div>
         </AnimatePresence>
       </div>
-      <ToastContainer position="top-right" />
+
     </div>
   );
 }

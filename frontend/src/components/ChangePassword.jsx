@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import { useAuth } from '../auth/context.js';
+import { passwordError } from '../services/validation.js';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import axios from 'axios';
+import axios, { errorMessage } from "../services/api.js";
 import { toast } from 'react-toastify';
 
 function ChangePassword() {
@@ -12,6 +14,7 @@ function ChangePassword() {
   })
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { clear } = useAuth();
   
   const { currentPassword, newPassword, confirmNewPassword } = passwordInfo;
 
@@ -27,38 +30,21 @@ function ChangePassword() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (newPassword !== confirmNewPassword) {
-      toast.error('Confirm password does not match!');
-      return;
-    }
-
+    if (loading) return;
+    const validation = passwordError(newPassword);
+    if (validation) return toast.error(validation);
+    if (newPassword !== confirmNewPassword) return toast.error('Confirm password does not match.');
+    if (currentPassword === newPassword) return toast.error('New password must be different.');
+    setLoading(true);
     try {
-      const data = new FormData();
-      for (const key in passwordInfo) {
-        data.append(key, passwordInfo[key]);
-      }
-
-      setLoading(true);
-      const res = await axios.post(
-        '/api/v1/users/change-password',
-        passwordInfo,
-        { withCredentials: true }
-      );
-
-      toast.success(res.data?.message || 'Password changed successfully!',{
-        autoClose: 2000,
-        onClose: () => navigate('/login')
-      });
-    } catch (error) {
-      console.error(error);
-      toast.error(error.response?.data?.message || 'Password change failed');
-    } finally {
-      setLoading(false);
-    }
+      const res = await axios.post('/api/v1/users/change-password', passwordInfo);
+      clear();
+      toast.success(res.data.message || 'Password changed. Please log in again.');
+      navigate('/login', { replace: true });
+    } catch (error) { toast.error(errorMessage(error, 'Password change failed')); }
+    finally { setLoading(false); }
   };
 
-  
-3
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-300 via-white to-gray-300 text-gray-800">
       <motion.div
@@ -85,10 +71,10 @@ function ChangePassword() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block mb-1">Current Password</label>
+            <label htmlFor="currentPassword" className="block mb-1">Current Password</label>
             <input
               type="password"
-              name="currentPassword"
+              id="currentPassword" name="currentPassword" autoComplete="current-password"
               className="w-full px-3 py-2 rounded bg-white/10 border border-blue-500 focus:outline-none focus:ring-2 focus:ring-purple-400"
               value={currentPassword}
               onChange={handleChange}
@@ -97,10 +83,10 @@ function ChangePassword() {
           </div>
 
           <div>
-            <label className="block mb-1">New Password</label>
+            <label htmlFor="newPassword" className="block mb-1">New Password</label>
             <input
               type="password"
-              name="newPassword"
+              id="newPassword" name="newPassword" autoComplete="new-password"
               className="w-full px-3 py-2 rounded bg-white/10 border border-blue-500 focus:outline-none focus:ring-2 focus:ring-purple-400"
               value={newPassword}
               onChange={handleChange}
@@ -109,10 +95,10 @@ function ChangePassword() {
           </div>
 
           <div>
-            <label className="block mb-1">Confirm New Password</label>
+            <label htmlFor="confirmNewPassword" className="block mb-1">Confirm New Password</label>
             <input
               type="password"
-              name="confirmNewPassword"
+              id="confirmNewPassword" name="confirmNewPassword" autoComplete="new-password"
               className="w-full px-3 py-2 rounded bg-white/10 border border-blue-500 focus:outline-none focus:ring-2 focus:ring-purple-400"
               value={confirmNewPassword}
               onChange={handleChange}

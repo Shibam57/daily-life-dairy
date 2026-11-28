@@ -1,10 +1,12 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import image from '../assets/add-male-user-color-icon.svg'
 import { Link, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion' 
-import axios from 'axios'
-import { toast, ToastContainer } from 'react-toastify';
+import axios, { errorMessage } from "../services/api.js";
+import { toast } from 'react-toastify';
 
+
+import { avatarError, accountError, passwordError, AVATAR_ACCEPT } from '../services/validation.js';
 
 const fadeInStagger = (i) => ({
   hidden: { opacity: 0, y: 20 },
@@ -31,71 +33,36 @@ function Signup() {
     fullname: "",
     password: ""
   })
-  const [avatar, setAvatar] = useState(null)
-  const navigate=useNavigate()
-
-  const handleChange = (e)=>{
-    const {name, value, files}=e.target
-
-    if(name === 'avatar'){
-      setAvatar((prev)=>({
-        ...prev,
-        [name]: files[0]
-      }))
-    }
-    else{
-      setDataInfo((prev)=>({
-        ...prev,
-        [name]: value
-      }))
-    }
-  }
-
-  const handleSubmit = async(e)=>{
+  const [avatar, setAvatar] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  const handleChange = e => {
+    const { name, value, files } = e.target;
+    if (name === 'avatar') setAvatar(files?.[0] || null);
+    else setDataInfo(prev => ({ ...prev, [name]: value }));
+  };
+  const handleSubmit = async e => {
     e.preventDefault();
-
+    if (busy) return;
+    const validation = accountError(dataInfo) || passwordError(dataInfo.password) || avatarError(avatar);
+    if (validation) return toast.error(validation);
+    setBusy(true);
     try {
-      const data = new FormData()
-      for(const key in dataInfo){
-        data.append(key, dataInfo[key].trim())
-      }
-      if(avatar){
-        data.append('avatar', avatar.avatar)
-      }
-
-      const resp = await axios.post("/api/v1/users/register",data,{
-        withCredentials: true, 
-        headers: {
-          "Content-Type": "multipart/form-data"
-        }
-      });
-      const result = resp.data;
-
-      if(result.success){
-        toast.success("Account created! Please check your email to verify.", {
-          autoClose: 2000,
-          onClose: () => navigate('/login?verified=true')
-        });
-      }
-      else{
-        toast.error(result.message  || "Signup failed. Please try again.", {
-          autoClose: 2000
-        });
-      }
-      
-    } catch (error) {
-      console.error("Login Error:", error);
-      toast.error("Something went wrong. Please try again.",{
-        autoClose: 2000,
-      });
-    }
-  }
+      const data = new FormData();
+      for (const [key, value] of Object.entries(dataInfo)) data.append(key, key === 'password' ? value : value.trim());
+      if (avatar) data.append('avatar', avatar);
+      const response = await axios.post('/api/v1/users/register', data);
+      toast.success(response.data.message || 'Check your email for a verification link.');
+      navigate('/login', { replace: true });
+    } catch (error) { toast.error(errorMessage(error, 'Registration failed.')); }
+    finally { setBusy(false); }
+  };
 
   const bubble = (style) =>{
     return <div className={`absolute rounded-full animate-ping ${style}`} />
   }
   return (
-    <div className="min-h-screen relative flex items-center justify-center overflow-hidden bg-gradient-to-br from-blue-500 via-fuchsia-500 to-purple-500 text-white px-4">
+    <div className="min-h-screen relative flex items-center justify-center overflow-hidden bg-gradient-to-br from-blue-500 via-fuchsia-500 to-purple-500 text-white px-4 py-8">
     
     {/* Background bubbles */}
     {bubble("w-40 h-40 top-10 left-10 bg-blue-400")}
@@ -104,8 +71,7 @@ function Signup() {
     {bubble("w-16 h-16 bottom-18 right-18 bg-fuchsia-400")}
 
     <div
-      className="absolute flex justify-center z-10 w-full max-w-md sm:max-w-lg md:max-w-xl"
-      style={{ height: "720px" }}
+      className="relative flex justify-center z-10 w-full max-w-md sm:max-w-lg"
     >
       {/* SVG Background */}
       <svg viewBox="0 0 500 700" className="absolute w-full h-auto">
@@ -142,7 +108,7 @@ function Signup() {
             Sign Up
           </motion.h1>
 
-          <form className="space-y-6" onSubmit={handleSubmit}>
+          <form className="space-y-5 w-full max-w-xs" onSubmit={handleSubmit}>
             {dataName.map((field, i) => (
               <motion.div
                 key={field}
@@ -151,7 +117,7 @@ function Signup() {
                 initial="hidden"
                 animate="visible"
               >
-                <div className="relative w-80 -mb-1.5">
+                <div className="relative w-full -mb-1.5">
                   <label htmlFor={field} className="block mb-0.5 text-white text-sm sm:text-base">
                     {field === "confirmPassword"
                       ? "Confirm Password"
@@ -163,12 +129,13 @@ function Signup() {
                         ? "file"
                         : field.includes("password")
                         ? "password"
-                        : "text"
+                        : field === "email" ? "email" : "text"
                     }
-                    accept={field === "avatar" ? "image/*" : undefined}
+                    accept={field === "avatar" ? AVATAR_ACCEPT : undefined}
                     name={field}
                     id={field}
                     required={field !== "avatar"}
+                    autoComplete={field === "password" ? "new-password" : field === "fullname" ? "name" : field === "avatar" ? undefined : field}
                     placeholder=" "
                     onChange={handleChange}
                     className={`peer w-full px-3 py-2 ${
@@ -181,15 +148,17 @@ function Signup() {
               </motion.div>
             ))}
 
+            <p className="text-xs">Avatar is required for a new account. To resend verification, use the same account details; an avatar is optional.</p>
             <motion.button
+              type="submit" disabled={busy}
               whileHover={{
                 scale: 1.05,
                 boxShadow: "0px 0px 20px 4px rgba(255,255,255,0.3)",
               }}
               whileTap={{ scale: 0.9 }}
-              className="w-40 ml-18 mt-1 bg-purple-600 hover:bg-purple-700 transition font-bold py-3 rounded-xl"
+              className="w-full mt-1 bg-purple-600 hover:bg-purple-700 transition font-bold py-3 rounded-xl"
             >
-              Create Account
+              {busy ? "Submitting…" : "Create Account / Resend Link"}
             </motion.button>
 
             <p className="text-center text-xs sm:text-sm text-white -mt-1">
@@ -202,7 +171,7 @@ function Signup() {
         </motion.div>
       </AnimatePresence>
     </div>
-    <ToastContainer position="top-right" />
+
   </div>
   )
 }

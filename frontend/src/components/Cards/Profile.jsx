@@ -1,7 +1,9 @@
-import React,{ useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../auth/context.js';
+import { avatarError, AVATAR_ACCEPT } from '../../services/validation.js';
+import { useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import axios from 'axios';
+import axios, { errorMessage } from "../../services/api.js";
 import { toast } from 'react-toastify';
 
 const fadeInStagger = {
@@ -23,74 +25,31 @@ const fadeItem = (delay = 0) => ({
 });
 
 function Profile() {
-  const location = useLocation();
   const fileInputRef = useRef(null);
-  const [userInfo, setUserInfo] = useState(location.state?.userInfo || {});
-  const [loading, setLoading] = useState(false)
-  const navigate = useNavigate()
-
-  if (!userInfo) {
-    return (
-      <motion.p
-        className="text-center mt-10 text-red-500"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.5 }}
-      >
-        No user data found.
-      </motion.p>
-    );
-  }
-
-  const handleFileChange = async(e)=>{
-    const file = e.target.files[0];
-    if(!file) return;
-
-    const previewURL = URL.createObjectURL(file)
-    setUserInfo((prev)=>({
-      ...prev, avatar: previewURL
-    }))
-
-    const data = new FormData();
-    data.append('avatar', file);
-
+  const { user: userInfo, updateUser, logout } = useAuth();
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const handleFileChange = async e => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || loading) return;
+    const validation = avatarError(file);
+    if (validation) return toast.error(validation);
+    setLoading(true);
     try {
-      const res = await axios.put(
-        `/api/v1/users/update-avatar/${userInfo._id}`,data,{
-          withCredentials: true
-        }
-      );
-
-      if(res.data?.data?.avatar){
-          setUserInfo(prev=>({
-          ...prev,
-          avatar: res.data.data.avatar
-        }))
-      }
-      
-      toast.success("Profile photo update successfully!")
-    } catch (error) {
-      console.error(error);
-      toast.error('Failed to update photo')
-    } finally{
-      setLoading(false)
-    }
-  }
-
-  const handlePassword = ()=>{
-    navigate("/change-password")
-  }
-
+      const data = new FormData(); data.append('avatar', file);
+      const res = await axios.put(`/api/v1/users/update-avatar/${userInfo._id}`, data);
+      updateUser(res.data.data);
+      toast.success('Profile photo updated successfully!');
+    } catch (err) { toast.error(errorMessage(err, 'Failed to update photo')); }
+    finally { setLoading(false); }
+  };
   const handleLogout = async () => {
-    try {
-      await axios.post("/api/v1/users/logout", {}, { withCredentials: true });
-
-      toast.success("Logged out successfully!");
-      navigate('/login')
-    } catch (error) {
-      console.error(error);
-      toast.error("Logout failed");
-    }
+    if (loading) return;
+    setLoading(true);
+    try { await logout(); toast.success('Logged out successfully!'); navigate('/login', { replace: true }); }
+    catch (err) { toast.error(errorMessage(err, 'Logout failed')); }
+    finally { setLoading(false); }
   };
 
   return (
@@ -116,14 +75,14 @@ function Profile() {
 
             <input
             type="file"
-            accept="image/*"
+            accept={AVATAR_ACCEPT}
             ref={fileInputRef}
             onChange={handleFileChange}
             className="hidden"
             />
 
             <motion.button
-            onClick={() => fileInputRef.current.click()}
+            onClick={() => fileInputRef.current?.click()} disabled={loading} aria-label="Update avatar"
             className="absolute top-21 right-1 bg-white rounded-full shadow-md hover:bg-gray-100 transition"
             whileHover={{ scale: 1.1 }}
             title="Edit Image"
@@ -156,7 +115,7 @@ function Profile() {
         </motion.div>
 
         <motion.button
-          onClick={() => window.history.back()}
+          onClick={() => navigate("/home")}
           className="block w-full py-2 text-center bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-all"
           variants={fadeItem(0.6)}
           whileHover={{ scale: 1.02 }}
@@ -164,29 +123,22 @@ function Profile() {
           ← Go Back
         </motion.button>
 
-        <Link to="/update-account">
-          <motion.button
-          className="mt-4 block w-full py-2 text-center bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-all"
+        <motion.div className="mt-4 block w-full py-2 text-center bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-all"
           variants={fadeItem(0.63)}
           whileHover={{ scale: 1.02 }}
-          >
+          ><Link className="block" to="/update-account">
             ✏️ Update Account
-          </motion.button>
-        </Link>
+          </Link></motion.div>
 
-        <Link to="/change-password">
-          <motion.button
-          onClick={handlePassword}
-          className="mt-4 block w-full py-2 text-center bg-yellow-500 text-white font-semibold rounded-lg hover:bg-yellow-600 transition-all"
+        <motion.div className="mt-4 block w-full py-2 text-center bg-yellow-500 text-white font-semibold rounded-lg hover:bg-yellow-600 transition-all"
           variants={fadeItem(0.65)}
           whileHover={{ scale: 1.02 }}
-          >
+          ><Link className="block" to="/change-password">
             🔒 Change Password
-          </motion.button>
-        </Link>
+          </Link></motion.div>
 
         <motion.button
-          onClick={handleLogout}
+          onClick={handleLogout} disabled={loading}
           className="mt-4 block w-full py-2 text-center bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition-all"
           variants={fadeItem(0.7)}
           whileHover={{ scale: 1.02 }}

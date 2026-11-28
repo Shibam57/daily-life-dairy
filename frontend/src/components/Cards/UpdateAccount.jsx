@@ -1,63 +1,31 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { useState } from 'react';
+import axios, { errorMessage } from "../../services/api.js";
 import { toast } from 'react-toastify';
 import { motion } from 'framer-motion';
-import { getCurrentUser } from './userApi';
+import { useAuth } from '../../auth/context.js';
+import { accountError } from '../../services/validation.js';
+import { useNavigate } from 'react-router-dom';
 import { FaUser, FaSignature } from "react-icons/fa"
 
 function UpdateAccount() {
-  const [formData, setFormData] = useState({
-    username: '',
-    fullname: '',
-  });
-
+  const { user, updateUser } = useAuth();
+  const navigate = useNavigate();
+  const [formData, setFormData] = useState({ username: user.username, fullname: user.fullname });
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const fetchUser = async () => {
-      try {
-        const { data } = await getCurrentUser()
-        setFormData({
-          username: data?.user?.username || '',
-          fullname: data?.user?.fullname || '',
-        });
-      } catch (err) {
-        toast.error('Failed to load user details');
-      }
-    };
-
-    fetchUser();
-  }, []);
-
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleUpdate = async (e) => {
+  const handleChange = e => setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  const handleUpdate = async e => {
     e.preventDefault();
+    if (loading) return;
+    const validation = accountError(formData);
+    if (validation) return toast.error(validation);
     setLoading(true);
-
-
     try {
-      const token = localStorage.getItem("token");
-      const { data } = await axios.patch(
-        '/api/v1/users/update-account',
-        formData,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          } // optional (only if using cookies)
-        }
-      );
-
-      toast.success(data?.message || 'Account updated successfully');
-    } catch (err) {
-      toast.error(
-        err.response?.data?.message || 'Failed to update account'
-      );
-    } finally {
-      setLoading(false);
-    }
+      const { data } = await axios.patch('/api/v1/users/update-account', { username: formData.username.trim(), fullname: formData.fullname.trim() });
+      updateUser(data.data);
+      toast.success(data.message || 'Account updated successfully');
+      navigate('/profile', { replace: true });
+    } catch (err) { toast.error(errorMessage(err, 'Failed to update account')); }
+    finally { setLoading(false); }
   };
 
   return (
@@ -91,7 +59,7 @@ function UpdateAccount() {
           <FaUser className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
-            name="username"
+            name="username" aria-label="Username" maxLength={50}
             placeholder="Username"
             className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
             value={formData.username}
@@ -105,7 +73,7 @@ function UpdateAccount() {
           <FaSignature className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
-            name="fullname"
+            name="fullname" aria-label="Full name" maxLength={100}
             placeholder="Full Name"
             className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
             value={formData.fullname}

@@ -1,25 +1,14 @@
-import { useState } from 'react'
-import './App.css'
-import { ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import Navbar from './pages/Navbar'
-import Footer from './pages/Footer'
-import { Outlet } from 'react-router'
+import { useState } from 'react';
+import './App.css';
+import Navbar from './pages/Navbar';
+import Footer from './pages/Footer';
+import { Outlet } from 'react-router-dom';
 
-
-function App() {
-  const [searchResults, setSearchResults] = useState([]);
-
-  return (
-    <>
-      <Navbar onSearchResults={setSearchResults}/>
-      <div className='main-content'>
-        <Outlet context={{ searchResults, setSearchResults }} />
-      </div>
-      <Footer/>
-      <ToastContainer autoClose={3000}/>
-    </>
-  )
+export default function App() {
+  const [searchQuery, setSearchQuery] = useState('');
+  return <div className="app-shell">
+    <Navbar onSearch={setSearchQuery} />
+    <main className="main-content"><Outlet context={{ searchQuery, setSearchQuery }} /></main>
+    <Footer />
+  </div>;
 }
-
-export default App

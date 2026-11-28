@@ -1,13 +1,13 @@
 {
-  "name": "backend",
+  "name": "lifediary-backend",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "LifeDiary private notes REST API",
+  "main": "src/index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "build": "cd ../frontend && npm install && npm run build",
-    "postinstall": "npm run build",
-    "start": "nodemon src/index.js"
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "test": "node --test",
+    "check": "node scripts/check.js"
   },
   "keywords": [],
   "author": "",
@@ -15,20 +15,20 @@
   "type": "commonjs",
   "dependencies": {
     "bcrypt": "^6.0.0",
-    "body-parse": "^0.1.0",
     "cloudinary": "^2.7.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
-    "crypto": "^1.0.1",
-    "dns": "^0.1.2",
     "dotenv": "^17.2.1",
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.17.1",
     "multer": "^2.0.2",
-    "nodemailer": "^8.0.5"
+    "nodemailer": "^10.6.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.10"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
