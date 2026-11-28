@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { createSessionRefresh } from './session.js';
+import { createSessionRefresh, confirmSession } from './session.js';
 
 const baseURL = (import.meta.env.VITE_API_ORIGIN || '').replace(/\/+$/, '');
 const options = { baseURL, withCredentials: true, timeout: 30000 };
@@ -35,6 +35,14 @@ api.interceptors.response.use(response => response, async error => {
   if (ending || config.authEpoch !== epoch || config.signal?.aborted) throw error;
   return api(config);
 });
+// Confirm the browser accepted the login cookies before showing private routes.
+export async function startSession(credentials) {
+  ending = true; epoch += 1;
+  try {
+    await session.settle();
+    return await confirmSession(raw, credentials);
+  } finally { ending = false; }
+}
 export async function endSession() {
   ending = true; epoch += 1;
   try { await session.settle(); return await raw.post('/api/v1/users/logout', {}); }

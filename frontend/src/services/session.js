@@ -13,3 +13,18 @@ export function createSessionRefresh(refresh) {
     async settle() { if (pending) await pending.catch(() => {}); },
   };
 }
+
+// Do not accept a login response until its cookie-authenticated profile request
+// succeeds. The login JSON alone does not prove that the browser saved cookies.
+export async function confirmSession(client, credentials) {
+  const login = await client.post('/api/v1/users/login', credentials);
+  let profile;
+  try { profile = await client.get('/api/v1/users/profile'); }
+  catch (error) {
+    if (error.response?.status === 401) throw new Error('Login accepted, but the browser session was not established. Open LifeDiary on its main application URL and try again.');
+    throw error;
+  }
+  const user = profile.data?.data;
+  if (!user?._id || user._id !== login.data?.data?.user?._id) throw new Error('Session could not be confirmed. Please log in again.');
+  return user;
+}

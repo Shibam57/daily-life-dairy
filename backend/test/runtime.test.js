@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 let installed=true;
-try { for(const name of ['express','mongoose','bcrypt','jsonwebtoken','multer','cloudinary','nodemailer','cors','cookie-parser']) require.resolve(name); } catch { installed=false; }
+try { for(const name of ['express','mongoose','bcrypt','jsonwebtoken','multer','cloudinary','cors','cookie-parser']) require.resolve(name); } catch { installed=false; }
 const opts={skip:installed?false:'Run npm ci to install runtime dependencies'};
 test('real JWT signing, token type isolation and cookie settings',opts,()=>{
   process.env.ACCESS_TOKEN_SECRET='a'.repeat(48);process.env.REFRESH_TOKEN_SECRET='b'.repeat(48);process.env.NODE_ENV='development';
@@ -24,6 +24,7 @@ test('real Express API returns JSON 404 and denies unauthorized requests',opts,a
 test('real Mongoose schema excludes secrets and validates notes',opts,async()=>{
   const User=require('../src/models/user.model');const Data=require('../src/models/data.model');
   const user=new User({username:'testuser',email:'test@example.test',fullname:'Test User',password:'password',refreshToken:'hash',verificationToken:'hash',tokenVersion:1});
+  assert.equal(user.isVerified,false);
   for(const field of ['password','refreshToken','verificationToken','tokenVersion']) assert.ok(!(field in user.toJSON()));
   assert.ok(new Data({title:'a',description:'',owner:user._id}).validateSync());
 });

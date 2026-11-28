@@ -6,8 +6,9 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
-    "test": "node --test",
-    "check": "node scripts/check.js"
+    "test": "node --test test/*.test.js",
+    "check": "node scripts/check.js",
+    "build:frontend": "node scripts/build-frontend.js"
   },
   "keywords": [],
   "author": "",
@@ -22,8 +23,7 @@
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.17.1",
-    "multer": "^2.0.2",
-    "nodemailer": "^10.6.1"
+    "multer": "^2.0.2"
   },
   "devDependencies": {
     "nodemon": "^3.1.10"

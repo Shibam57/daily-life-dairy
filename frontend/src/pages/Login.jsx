@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from 'react-toastify';
 
 import { useAuth } from '../auth/context.js';
-import axios, { errorMessage } from "../services/api.js";
+import { startSession, errorMessage } from "../services/api.js";
 
 const fadeInStagger = (i) => ({
   hidden: { opacity: 0, y: 20 },
@@ -34,12 +34,12 @@ function Login() {
     setBusy(true);
     try {
       const key = identifier.includes('@') ? 'email' : 'username';
-      const { data } = await axios.post('/api/v1/users/login', { [key]: identifier, password: loginInfo.password });
-      acceptUser(data.data.user);
+      const user = await startSession({ [key]: identifier, password: loginInfo.password });
+      acceptUser(user);
       toast.success('Login successful!');
       const from = location.state?.from;
       navigate(typeof from === 'string' && /^\/(?!\/)/.test(from) ? from : '/home', { replace: true });
-    } catch (error) { toast.error(errorMessage(error, 'Login failed.')); }
+    } catch (error) { toast.error(errorMessage(error, error.response ? 'Login failed.' : error.message || 'Login failed.')); }
     finally { setBusy(false); }
   };
 

@@ -1,3 +1,7 @@
+# Combined deployment note
+
+For this revision, use the root `DEPLOY_RENDER.md`. The root `npm run build:frontend` forces relative API URLs for same-origin hosting, and the login page now verifies the cookie-backed profile before redirecting. The following original frontend README also describes optional separate hosting.
+
 # LifeDiary / notes.life — corrected frontend
 
 React 19 + Vite 7 + Tailwind CSS 4, React Router, Axios, Framer Motion and React Toastify. Original branding, page paths and primary design retained. This source is aligned with `LifeDiary_Backend_Fixed.zip`, the corrected Express/Mongoose backend; it does not include the backend or credentials.

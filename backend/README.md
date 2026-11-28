@@ -1,10 +1,10 @@
-# LifeDiary Backend — corrected edition
+# LifeDiary — same-origin authentication fix
 
 A standalone Express 5 / Node.js / Mongoose REST API for private diary notes, user accounts, email verification and Cloudinary avatars. The original `/api/v1/users` and `/api/v1/notes` paths, CommonJS modules and `{statusCode, data, message, success}` success envelope are retained. Errors use `{success, message, errors, data}`.
 
 ## 1. Set up and run
 
-Requirements: Node.js 20+ (prefer a supported LTS), npm, MongoDB (local or Atlas), Cloudinary and an SMTP account for registration/avatar functions.
+Requirements: Node.js 20+ (prefer a supported LTS), npm, MongoDB (local or Atlas), Cloudinary and a verified Brevo transactional email sender/API key. For the combined frontend use Node.js 22.12+ (or a supported newer LTS).
 
 ```bash
 npm ci
@@ -28,7 +28,7 @@ Generate two separate secrets (run twice):
 node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
 ```
 
-Fill `.env` with your own **new** values. Set `MONGODB_URL` to your database, `CLIENT_URL` to your frontend origin, and `CORS_ORIGIN` to your allowed frontend origin(s), comma-separated if necessary. Set the Cloudinary and SMTP credentials. Gmail SMTP uses an app password, not your normal account password; a custom SMTP server may be configured with `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, and `SMTP_FROM`. Access/refresh expiries must have explicit units (e.g. `15m`, `7d`).
+Fill `.env` with your own **new** values. Set `MONGODB_URL` to your database, `CLIENT_URL` to your frontend origin, and `CORS_ORIGIN` to your allowed frontend origin(s), comma-separated if necessary. Set the Cloudinary and Brevo credentials (`BREVO_API_KEY`, `BREVO_SENDER_EMAIL`). Brevo uses HTTPS, not SMTP. Access/refresh expiries must have explicit units (e.g. `15m`, `7d`).
 
 ```bash
 npm run dev      # development (nodemon)
@@ -40,7 +40,16 @@ npm audit        # dependency advisories, requires registry access
 
 Default server: `http://localhost:8000`. Health endpoint: `GET /api/v1/health` (HTTP server liveness; not a DB readiness check). MongoDB must connect and required indexes must initialize before the server listens.
 
-The API works without the frontend. If the built frontend exists at `../frontend/dist` relative to the backend directory, it is served automatically; override with `FRONTEND_DIST`. Build the frontend separately. The original postinstall frontend build was removed so a backend-only ZIP can be installed independently. No live credentials, node_modules, or old public upload files are included.
+The API works without the frontend. The bundled React source is in `frontend/`. For a single-origin production build, run:
+
+```bash
+npm ci --include=dev
+npm ci --prefix frontend --include=dev
+npm run build:frontend
+npm start
+```
+
+Set `SERVE_FRONTEND=true`, `FRONTEND_DIST=frontend/dist`, and set `CLIENT_URL` and `CORS_ORIGIN` to the origin where Express is hosted. The build script forces relative API URLs. Express serves the built assets and React Router paths, while `/api` routes are handled before the SPA fallback. See `DEPLOY_RENDER.md` for exact production settings. No secrets or installed dependencies are bundled.
 
 ## 2. API reference
 
@@ -82,13 +91,13 @@ Titles: 3–50 characters. Descriptions: 1–50,000 characters. `isPinned` must 
 
 ## 3. Migration / deployment checklist
 
-- **Rotate the credentials from the original archive:** MongoDB database user password, Cloudinary API secret, SMTP app password, and both JWT secrets. Do not reuse the old `.env`. If it was committed to Git, remove it from history as appropriate and rotate secrets regardless. Never commit the new `.env`.
+- **Rotate the credentials from the original archive:** MongoDB database user password, Cloudinary API secret, Brevo API key, SMTP app password (if still active), and both JWT secrets. Do not reuse the old `.env`. If it was committed to Git, remove it from history as appropriate and rotate secrets regardless. Never commit the new `.env`.
 - Back up your MongoDB database before deployment. Model names (`User`, `Data`) and original document fields are retained; the new fields are additive. A unique username index is now enforced, in addition to email. If the existing database contains duplicate usernames, resolve those duplicates before startup. For example, inspect `db.users.aggregate([{ $group: { _id: '$username', count: { $sum: 1 } } }, { $match: { count: { $gt: 1 } } }])` in mongosh. Do not delete accounts automatically.
 - Existing access/refresh tokens lack the new token type/version claims and must be replaced by a fresh login. Existing verified accounts do not need to register again. Old verification links without an expiry are invalid; resend registration using the original credentials. Existing avatars are retained. Old avatar cleanup uses a stored public ID or a recognizable standard Cloudinary URL from the configured cloud; nonstandard legacy URLs may need manual cleanup.
 - For production set `NODE_ENV=production`, use HTTPS, and set the correct client/CORS origins. `COOKIE_SAME_SITE=lax` is the default (works for same-site frontends). For a truly cross-site HTTPS frontend, use `COOKIE_SAME_SITE=none` and verify browser third-party-cookie support; the backend enforces allowed browser origins. Prefer same-site deployments. Configure `TRUST_PROXY` only when the specified proxy hop count is accurate.
 - Rate limiting is process-local and IP-based; deploy a shared rate limiter/gateway for multi-instance or high-traffic production. Image signature checks are basic; Cloudinary performs actual image processing. Avatar cleanup is best-effort if the provider is unavailable.
-- This archive includes only the backend, so the actual frontend's handling of 201, empty lists, refresh rotation, and login-after-password-change should be checked. No changes were made to your frontend or live data.
+- The previously supplied corrected frontend is bundled and has a new post-login profile check. No changes were made to your deployed frontend or live data.
 
 ## 4. Validation and testing
 
-The creation environment could not reach npm's registry (DNS `EAI_AGAIN`), and no dependency tarballs were cached. The lockfile was regenerated offline from existing lock metadata. Syntax checks and dependency-free unit/controller regression tests were run; controller tests stub database and external providers. Three tests using real Express, JWT and Mongoose are included and skip until dependencies are installed. A live MongoDB/Cloudinary/SMTP end-to-end test and npm vulnerability audit have not been performed. See `FIXES.md` for the detailed changes and manual test checklist.
+See `TEST_RESULTS.txt` for this revision’s checks. Runtime dependencies are not bundled; tests that require real Express/Mongoose/JWT skip when dependencies are unavailable. A production browser test, actual Brevo delivery, MongoDB integration and dependency audit remain necessary. See `DEPLOY_RENDER.md` for the deployment and verification checklist.

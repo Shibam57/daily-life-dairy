@@ -85,3 +85,30 @@ test('logout supports a valid refresh token when access is expired and clears st
   assert.equal((await run(users.logoutUser,{get:()=> 'Bearer bad',cookies:{refreshToken:'original-refresh'}})).res.cleared,true);
   assert.equal((await run(users.logoutUser,{get:()=> 'Bearer bad',cookies:{refreshToken:'bad'}})).res.cleared,true);assert.equal(count,1);
 });
+
+test('new registrations explicitly require verification even if email delivery fails',async()=>{
+  userModel.findOne=()=>query(null);
+  userModel.exists=async()=>false;
+  userModel.create=async values=>{assert.equal(values.isVerified,false);assert.match(values.verificationToken,/^[a-f0-9]{64}$/);return fakeUser(values);};
+  mail.send=async()=>{throw new ApiError(502,'mail unavailable');};
+  const body={username:'testuser',fullname:'Test User',email:'user@example.test',password:'password'};
+  assert.equal((await run(users.registerUser,{body,files:{avatar:[{}]}})).error.statusCode,502);
+});
+test('accidentally verified pending accounts cannot log in or refresh or access private routes',async()=>{
+  const pending=fakeUser({verificationToken:'a'.repeat(64)});
+  userModel.findOne=()=>query(pending);userModel.findById=()=>query(pending);
+  assert.equal((await run(users.loginUser,{body:{username:'testuser',password:'password'}})).error.statusCode,403);
+  assert.equal((await run(users.refreshAccessToken,{body:{refreshToken:'original-refresh'}})).error.statusCode,401);
+  assert.equal((await run(auth,{get:()=> 'Bearer token'})).error.statusCode,401);
+});
+test('matching registration retry recovers wrongly verified pending account and revokes old sessions',async()=>{
+  const pending=fakeUser({verificationToken:'a'.repeat(64)});
+  userModel.findOne=()=>query(pending);mail.send=async()=>{};
+  userModel.findOneAndUpdate=(filter,update)=>{
+    assert.equal(filter.isVerified,true);assert.equal(filter.verificationToken,pending.verificationToken);
+    assert.equal(update.$set.isVerified,false);assert.equal(update.$inc.tokenVersion,1);assert.equal(update.$unset.refreshToken,1);
+    return fakeUser({isVerified:false});
+  };
+  const body={username:'testuser',fullname:'Test User',email:'user@example.test',password:'password'};
+  assert.equal((await run(users.registerUser,{body})).res.code,200);
+});

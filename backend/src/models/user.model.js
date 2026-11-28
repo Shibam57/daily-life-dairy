@@ -12,7 +12,7 @@ const userSchema = new mongoose.Schema({
   password: {type:String,required:true,minlength:6,select:false},
   isVerified: {
     type:Boolean,
-    default:true
+    default:false
   },
   verificationToken: {type:String,select:false},
   verificationTokenExpiresAt: {type:Date,select:false},

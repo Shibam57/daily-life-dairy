@@ -28,11 +28,13 @@ app.use('/api/v1/users',require('./routes/user.route'));
 app.use('/api/v1/notes',require('./routes/note.route'));
 app.use('/api',(req,res,next)=>next(new ApiError(404,'API route not found')));
 const backendRoot = path.resolve(__dirname,'..');
-const distPath = path.resolve(backendRoot,process.env.FRONTEND_DIST || '../frontend/dist');
+const bundledDist = path.join(backendRoot,'frontend','dist');
+const distPath = process.env.FRONTEND_DIST ? path.resolve(backendRoot,process.env.FRONTEND_DIST) :
+  fs.existsSync(path.join(bundledDist,'index.html')) ? bundledDist : path.resolve(backendRoot,'../frontend/dist');
 const index = path.join(distPath,'index.html');
 if (fs.existsSync(index)) {
-  app.use(express.static(distPath));
-  app.get(/.*/,(req,res,next)=>req.accepts('html') && !path.extname(req.path) ? res.sendFile(index) : next());
+  app.use(express.static(distPath,{setHeaders:(res,file)=>{if (file.endsWith('index.html')) res.set('Cache-Control','no-cache');}}));
+  app.get(/.*/,(req,res,next)=>req.accepts('html') && !path.extname(req.path) ? res.set('Cache-Control','no-cache').sendFile(index) : next());
 }
 app.get('/',(req,res)=>res.json({success:true,message:'LifeDiary API is running'}));
 app.use((req,res,next)=>next(new ApiError(404,'Route not found')));
